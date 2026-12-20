@@ -28,10 +28,14 @@ map:
   - ssl
 options:
   printer_support: full
+  cups_username: print
+  cups_password: ""
   ocr_languages:
     - eng
 schema:
   printer_support: match(minimal|common|full)
+  cups_username: str
+  cups_password: password?
   ocr_languages:
     - match(eng|deu|fra|spa|ita|por|nld|rus|jpn|chi_sim|chi_tra|ara)
 startup: system
