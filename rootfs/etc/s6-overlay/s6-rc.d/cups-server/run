@@ -1,7 +1,4 @@
 #!/usr/bin/with-contenv bashio
 bashio::log.info "Starting CUPS server from S6"
-until [ -e /run/dbus/system_bus_socket ] && [ -e /run/avahi-daemon/socket ]; do
-  sleep 1s
-done
 mkdir -p /run/cups
 exec cupsd -f
