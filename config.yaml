@@ -5,10 +5,7 @@ description: Leverage your Home Assistant host server to network-enable USB prin
 url: https://github.com/CatKinKitKat/ha-cups-sane-addon
 arch:
   - aarch64
-  - armhf
-  - armv7
   - amd64
-  - i386
 usb: true
 init: false
 homeassistant_api: true
