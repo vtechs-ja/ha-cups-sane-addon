@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 set -euo pipefail
 
-mkdir -p /var/run/dbus /run/dbus /data/scans /data/sane.d /tmp/scanservjs
+mkdir -p /data/scans /data/sane.d /tmp/scanservjs
 
 # Configure CUPS admin credentials if customized
 CUPS_USER=$(bashio::config 'cups_username' 'print')
@@ -15,6 +15,13 @@ if [[ -n "$CUPS_PASS" ]]; then
 else
     bashio::log.warning "Using default CUPS password; set cups_password in app configuration to harden access"
 fi
+
+# Persist CUPS and SANE configs under /data before generating config into them
+cp -Rn /etc/cups /data 2>/dev/null || true
+rm -rf /etc/cups && ln -sf /data/cups /etc/cups
+
+cp -Rn /etc/sane.d/* /data/sane.d/ 2>/dev/null || true
+rm -rf /etc/sane.d && ln -sf /data/sane.d /etc/sane.d
 
 # Generate configuration files
 hostname=$(bashio::info.hostname)
@@ -46,7 +53,7 @@ if [[ "$PRINTER_SUPPORT" != "minimal" ]]; then
     if [[ -n "$PRINTER_PACKAGES" ]]; then
         bashio::log.info "Installing ${PRINTER_SUPPORT} printer drivers..."
         apt-get update
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PRINTER_PACKAGES
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::="--force-confold" $PRINTER_PACKAGES
         apt-get clean
         rm -rf /var/lib/apt/lists/* /tmp/apt-* /var/tmp/*
         bashio::log.info "Additional printer drivers installed"
@@ -68,18 +75,11 @@ if bashio::config.exists 'ocr_languages'; then
     if [[ -n "$PACKAGES" ]]; then
         bashio::log.info "Installing additional OCR languages..."
         apt-get update
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PACKAGES
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::="--force-confold" $PACKAGES
         apt-get clean
         rm -rf /var/lib/apt/lists/* /tmp/apt-* /var/tmp/*
     fi
 fi
-
-# Persist CUPS and SANE configs under /data
-cp -Rn /etc/cups /data 2>/dev/null || true
-rm -rf /etc/cups && ln -sf /data/cups /etc/cups
-
-cp -Rn /etc/sane.d/* /data/sane.d/ 2>/dev/null || true
-rm -rf /etc/sane.d && ln -sf /data/sane.d /etc/sane.d
 
 if [[ -f /data/sane.d/dll.conf ]] && ! grep -q "^hpaio" /data/sane.d/dll.conf; then
     echo "hpaio" >> /data/sane.d/dll.conf
@@ -120,5 +120,5 @@ chmod -R g+rw /dev/bus/usb/ 2>/dev/null || true
 chown -R scanservjs:scanner /data/scans /tmp/scanservjs
 chmod 750 /data/scans /tmp/scanservjs
 
-# Clean stale runtime files
-rm -f /var/run/avahi-daemon/* /run/dbus/* /data/cups/cache/* /data/cups/remote.cache 2>/dev/null || true
+# Clean stale CUPS cache (runtime sockets are handled by their own services)
+rm -f /data/cups/cache/* /data/cups/remote.cache 2>/dev/null || true

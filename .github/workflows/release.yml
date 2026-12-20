@@ -3,7 +3,7 @@ name: Build and release app image
 on:
   pull_request:
   push:
-    branches: [main, modernize-services-ci-permissions]
+    branches: [main]
     tags: ['v*']
 
 permissions:

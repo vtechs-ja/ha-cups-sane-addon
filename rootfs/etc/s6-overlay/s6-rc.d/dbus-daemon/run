@@ -1,3 +1,5 @@
 #!/usr/bin/with-contenv bashio
 bashio::log.info "Starting DBUS daemon from S6"
+mkdir -p /run/dbus
+rm -f /run/dbus/pid /run/dbus/system_bus_socket
 exec dbus-daemon --system --nofork

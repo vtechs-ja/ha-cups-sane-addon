@@ -3,4 +3,6 @@ bashio::log.info "Starting Avahi daemon from S6"
 until [ -e /run/dbus/system_bus_socket ]; do
   sleep 1s
 done
-exec avahi-daemon
+mkdir -p /run/avahi-daemon
+rm -f /run/avahi-daemon/pid /run/avahi-daemon/socket
+exec avahi-daemon --no-chroot
