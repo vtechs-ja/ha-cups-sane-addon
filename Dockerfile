@@ -4,7 +4,7 @@ FROM ${BUILD_FROM}
 
 # Propagate add-on version into image labels via build arg
 ARG ADDON_VERSION="dev"
-LABEL io.hass.version="${ADDON_VERSION}" io.hass.type="addon" io.hass.arch="armhf|aarch64|i386|amd64" \
+LABEL io.hass.version="${ADDON_VERSION}" io.hass.type="addon" io.hass.arch="aarch64|amd64" \
       org.opencontainers.image.version="${ADDON_VERSION}"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -20,45 +20,36 @@ COPY rootfs /
 
 # Single optimized layer with package installation and scanservjs setup
 RUN set -e \
-    # Package installation
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        # Core system packages
-        sudo \
-        nano \
         netcat-openbsd \
         nodejs \
         curl \
-        # CUPS printing packages
         cups \
         cups-pdf \
         colord \
-        # Minimal printer drivers (configurable at runtime)
         printer-driver-hpcups \
         printer-driver-brlaser \
-        # Network discovery packages
         avahi-daemon \
         libnss-mdns \
         dbus \
-        # SANE scanning packages
         sane \
         libsane-common \
         sane-utils \
         sane-airscan \
         imagemagick \
         ipp-usb \
-        # OCR support (minimal, configurable)
         tesseract-ocr \
         tesseract-ocr-eng \
-    # Download and install scanservjs with retry logic
     && (curl -fsSL "https://github.com/sbs20/scanservjs/releases/download/v3.0.3/scanservjs_3.0.3-1_all.deb" -o /tmp/scanservjs.deb || \
         curl -fsSL "https://github.com/sbs20/scanservjs/releases/download/v3.0.3/scanservjs_3.0.3-1_all.deb" -o /tmp/scanservjs.deb) \
     && dpkg -i /tmp/scanservjs.deb \
-    # Create user with minimal setup
-    && useradd --groups=sudo,lp,lpadmin --create-home --home-dir=/home/print --shell=/bin/bash print \
+    && groupadd -f scanner \
+    && groupadd -f plugdev \
+    && useradd --groups=lp,lpadmin --create-home --home-dir=/home/print --shell=/usr/sbin/nologin print \
     && echo 'print:print' | chpasswd \
-    && sed -i '/%sudo[[:space:]]/ s/ALL[[:space:]]*$/NOPASSWD:ALL/' /etc/sudoers \
-    # Fast cleanup for quicker builds
+    && (id scanservjs &>/dev/null || useradd -r -s /usr/sbin/nologin -d /var/lib/scanservjs scanservjs) \
+    && usermod -a -G scanner,lp,plugdev,dialout scanservjs \
     && apt-get autoremove -y \
     && apt-get clean \
     && rm -rf \
@@ -73,7 +64,10 @@ RUN set -e \
         /var/lib/dpkg/info/*.list \
     && rm -rf /root/.npm /home/*/.npm \
     && rm -rf /var/cache/* /root/.cache \
-    && chmod a+x /run.sh
+    && chmod a+x /etc/s6-overlay/s6-rc.d/initialization/up \
+        /etc/s6-overlay/s6-rc.d/dbus-daemon/run \
+        /etc/s6-overlay/s6-rc.d/avahi-daemon/run \
+        /etc/s6-overlay/s6-rc.d/cups-server/run \
+        /etc/s6-overlay/s6-rc.d/scanservjs/run
 
 EXPOSE 631 8080
-CMD ["/run.sh"]

@@ -1,14 +1,11 @@
 name: Network Print & Scan Server
-version: "1.4.18"
+version: "1.4.19"
 slug: network-print-scan-hub
 description: Leverage your Home Assistant host server to network-enable USB printers and scanners. Provides CUPS printing, SANE scanning, and web interface.
 url: https://github.com/CatKinKitKat/ha-cups-sane-addon
 arch:
   - aarch64
-  - armhf
-  - armv7
   - amd64
-  - i386
 usb: true
 init: false
 homeassistant_api: true
@@ -31,10 +28,14 @@ map:
   - ssl
 options:
   printer_support: full
+  cups_username: print
+  cups_password: ""
   ocr_languages:
     - eng
 schema:
   printer_support: match(minimal|common|full)
+  cups_username: str
+  cups_password: password?
   ocr_languages:
     - match(eng|deu|fra|spa|ita|por|nld|rus|jpn|chi_sim|chi_tra|ara)
 startup: system

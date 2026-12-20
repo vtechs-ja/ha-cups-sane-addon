@@ -1,92 +1,77 @@
-name: Release add-on image
+name: Build and release app image
 
 on:
+  pull_request:
   push:
-    tags:
-      - 'v*'
+    branches: [main, modernize-services-ci-permissions]
+    tags: ['v*']
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
-        ha_arch: [amd64, aarch64, armv7]
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Resolve image metadata
+        id: meta
+        shell: bash
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          version=dev
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=${GITHUB_REF_NAME#v}
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           registry: ghcr.io
-          username: ${{ github.repository_owner }}
+          username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract version from tag
-        id: ver
-        run: echo "val=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
-      - name: Compute platform for ${{ matrix.ha_arch }}
-        id: plat
-        run: |
-          case "${{ matrix.ha_arch }}" in
-            amd64) echo "val=linux/amd64" >> $GITHUB_OUTPUT ;;
-            aarch64) echo "val=linux/arm64" >> $GITHUB_OUTPUT ;;
-            armv7) echo "val=linux/arm/v7" >> $GITHUB_OUTPUT ;;
-          esac
-
-      - name: Build and push per-arch image
-        uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
-          platforms: ${{ steps.plat.outputs.val }}
-          tags: |
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-${{ matrix.ha_arch }}
+          platforms: ${{ matrix.platform }}
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}-${{ matrix.arch }}
           provenance: false
           build-args: |
-            ADDON_VERSION=${{ steps.ver.outputs.val }}
-            BUILD_ARCH=${{ matrix.ha_arch }}
+            BUILD_ARCH=${{ matrix.arch }}
+            ADDON_VERSION=${{ steps.meta.outputs.version }}
 
   manifest:
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
     steps:
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.repository_owner }}
+          username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract version from tag
-        id: ver
-        run: echo "val=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
-      - name: Create multi-arch manifest (version)
+      - name: Publish versioned multi-platform manifest
+        shell: bash
         run: |
-          docker buildx imagetools create \
-            --tag ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }} \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-amd64 \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-aarch64 \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-armv7
-
-      - name: Create multi-arch manifest (latest)
-        run: |
-          docker buildx imagetools create \
-            --tag ghcr.io/vtechs-ja/ha-cups-sane-addon:latest \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-amd64 \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-aarch64 \
-            ghcr.io/vtechs-ja/ha-cups-sane-addon:${{ steps.ver.outputs.val }}-armv7
-
-
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          version=${GITHUB_REF_NAME#v}
+          docker buildx imagetools create --tag "$image:$version" \
+            "$image:$version-amd64" "$image:$version-aarch64"
