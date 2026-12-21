@@ -42,11 +42,38 @@ for lang in $langs; do
     packages+=("tesseract-ocr-$lang")
     ocr_language="$ocr_language+$lang"
 done
+retry() {
+    local max=3 delay=2 attempt=1
+    while true; do
+        if "$@"; then return 0; fi
+        if ((attempt >= max)); then
+            bashio::log.error "Command failed after ${max} attempts: $*"
+            return 1
+        fi
+        bashio::log.warning "Attempt ${attempt}/${max} failed: $*; retrying in ${delay}s"
+        sleep "$delay"
+        delay=$((delay * 2))
+        attempt=$((attempt + 1))
+    done
+}
+
+check_network() {
+    local host=deb.debian.org
+    getent hosts "$host" >/dev/null 2>&1 || { bashio::log.warning "DNS lookup for $host failed"; return 1; }
+    ping -c1 -W3 "$host" >/dev/null 2>&1 || bashio::log.debug "ping to $host failed (ICMP may be blocked)"
+    curl -fsS --max-time 10 -o /dev/null "http://$host/debian/dists/bookworm/InRelease" \
+        || wget -q --timeout=10 -O /dev/null "http://$host/debian/dists/bookworm/InRelease" \
+        || { bashio::log.warning "HTTP check to $host failed"; return 1; }
+}
+
 if ((${#packages[@]})); then
-    apt-get update
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold "${packages[@]}"
-    apt-get clean
-    rm -rf /var/lib/apt/lists/*
+    if retry check_network && retry apt update \
+        && retry env DEBIAN_FRONTEND=noninteractive apt install -y --no-install-recommends -o Dpkg::Options::=--force-confold "${packages[@]}"; then
+        apt clean
+        rm -rf /var/lib/apt/lists/*
+    else
+        bashio::log.warning 'Could not install optional printer/OCR packages; continuing without them'
+    fi
 fi
 hostname=$(bashio::info.hostname)
 result=$(bashio::api.supervisor GET /core/api/config true || true)
