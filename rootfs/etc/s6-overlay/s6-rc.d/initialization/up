@@ -1,4 +1,1 @@
-#!/usr/bin/env bashio
-
-mkdir -p /var/run/dbus
-
+/usr/bin/with-contenv bashio /etc/s6-overlay/s6-rc.d/initialization/setup.sh

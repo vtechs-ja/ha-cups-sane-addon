@@ -1,5 +1,5 @@
 {
-    "name": "Network Print & Scan Server Repository",
-    "url": "https://github.com/vtechs-ja/ha-cups-sane-addon",
+    "name": "Network Print & Scan Server (CatKinKitKat fork)",
+    "url": "https://github.com/CatKinKitKat/ha-cups-sane-addon",
     "maintainer": "Vortex Technologies"
 }

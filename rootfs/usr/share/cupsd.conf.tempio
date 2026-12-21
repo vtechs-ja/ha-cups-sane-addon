@@ -20,18 +20,14 @@ Listen /run/cups/cups.sock
 
 # Show shared printers on the local network.
 Browsing Yes
-BrowseLocalProtocols all
 
 # Default authentication type, when authentication is required...
 DefaultAuthType Basic
 DefaultEncryption Never
 
 # Windows printer installation compatibility
-DefaultUsername anonymous
 BrowseWebIF Yes
 BrowseLocalProtocols dnssd
-BrowseOrder allow,deny
-BrowseAllow all
 DefaultShared Yes
 
 # Host header validation

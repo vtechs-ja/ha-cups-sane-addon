@@ -1,0 +1,8 @@
+// Generated at start-up. scanservjs 3.x reads only /etc/scanservjs/config.local.js (afterConfig hook).
+module.exports = {
+  afterConfig(config) {
+    config.outputDirectory = '/data/scans';
+    config.previewDirectory = '/tmp/scanservjs';
+    config.ocrLanguage = '{{.ocr_language}}';
+  }
+};

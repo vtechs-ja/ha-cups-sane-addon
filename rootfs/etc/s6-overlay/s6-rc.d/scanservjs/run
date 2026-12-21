@@ -1,0 +1,11 @@
+#!/usr/bin/with-contenv bashio
+bashio::log.info "Starting scanservjs from S6"
+export NODE_ENV=production
+export SCANSERVJS_CONFIG_PATH="/data/scanservjs.config.js"
+export SCANSERVJS_OUTPUT_DIR="/data/scans"
+export SCANSERVJS_PREVIEW_DIR="/tmp/scanservjs"
+export SANE_CONFIG_DIR="/etc/sane.d"
+export LOG_LEVEL=error
+export SCANSERVJS_LOG_LEVEL=error
+cd /usr/lib/scanservjs
+exec s6-setuidgid scanservjs node server/server.js
